@@ -1,0 +1,53 @@
+# 数据与大体积生成物不进版本库（仅保留轻量可复现总日志）
+data/raw/
+data/processed/
+data/labels/
+results/*
+!results/run_registry.csv
+!results/split_compare/
+results/split_compare/*
+!results/split_compare/20261213_154000_split_compare_report.json
+!results/official_repro/
+results/official_repro/*
+!results/official_repro/official_repro_ep2000_seed42.csv
+!results/official_repro/official_repro_ep2000_seed42.md
+*.pth
+*.pt
+*.ckpt
+figures/*.png
+
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+*.egg-info/
+
+# IDE / 系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+~$*
+
+# 沙箱修复备份与第三方只读仓库（不直接入库）
+.acl-recovery/
+third_party/
+
+# 课程论文旧草稿/工作文件（仅上传最新结题报告，其他本地保留）
+docs/paper_draft*.md
+!docs/paper_draft_v1.md
+docs/paper_review_report.md
+docs/论文补充实验与修改清单.md
+docs/*.docx
+!docs/学号-姓名-人工智能导论课程论文_初稿_修订版.docx
+docs/*.pdf
+
+# 答辩 PPT 与本地辅助工具产物（不上传 GitHub）
+.slidep/
+.workbuddy/
+output/
+eeg_conformer_ppt*.md
+docs/答辩PPT制作方案.md
+答辩PPT_终版/
+答辩PPT_重构版/
+运动想象脑电解码中的模型评估偏差_答辩PPT/

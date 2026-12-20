@@ -1,0 +1,138 @@
+{
+  "timestamp": "2026-12-13 15:40:00",
+  "environment": {
+    "python": "3.10.22",
+    "executable": "D:\\anaconda3\\envs\\eeg_conformer\\python.exe",
+    "platform": "Windows-10-10.0.26100-SP0",
+    "argv": [
+      "src/exp_split_compare.py",
+      "--subjects",
+      "1",
+      "3"
+    ],
+    "torch": "2.14.1+cu130",
+    "numpy": "2.2.6",
+    "scipy": "1.15.3",
+    "mne": "1.12.1",
+    "sklearn": "1.7.2",
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 5060 Laptop GPU",
+    "gpu_total_mem_gb": 7.96
+  },
+  "model": "conformer",
+  "seed": 42,
+  "n_splits": 5,
+  "max_epochs": 300,
+  "patience": 30,
+  "total_minutes": 12.44,
+  "results": [
+    {
+      "subject": 1,
+      "c1_cross_session": {
+        "run_id": "conformer_S01_seed42_20261212_230208",
+        "acc_by_val": 0.753472,
+        "kappa_by_val": 0.671296,
+        "macro_f1_by_val": 0.7546
+      },
+      "c2_pooled_5fold_mean_acc": 0.767361,
+      "c2_pooled_5fold_std_acc": 0.03809,
+      "delta_split_inflation": 0.013889,
+      "folds": [
+        {
+          "test_acc": 0.767241,
+          "kappa": 0.689655,
+          "macro_f1": 0.765829,
+          "best_val_epoch": 33,
+          "total_epochs": 63,
+          "fold": 1
+        },
+        {
+          "test_acc": 0.756522,
+          "kappa": 0.67524,
+          "macro_f1": 0.745002,
+          "best_val_epoch": 44,
+          "total_epochs": 74,
+          "fold": 2
+        },
+        {
+          "test_acc": 0.713043,
+          "kappa": 0.617285,
+          "macro_f1": 0.704482,
+          "best_val_epoch": 16,
+          "total_epochs": 46,
+          "fold": 3
+        },
+        {
+          "test_acc": 0.817391,
+          "kappa": 0.756675,
+          "macro_f1": 0.817272,
+          "best_val_epoch": 53,
+          "total_epochs": 83,
+          "fold": 4
+        },
+        {
+          "test_acc": 0.782609,
+          "kappa": 0.710211,
+          "macro_f1": 0.778167,
+          "best_val_epoch": 26,
+          "total_epochs": 56,
+          "fold": 5
+        }
+      ]
+    },
+    {
+      "subject": 3,
+      "c1_cross_session": {
+        "run_id": "conformer_S03_seed42_20261213_144638",
+        "acc_by_val": 0.805556,
+        "kappa_by_val": 0.740741,
+        "macro_f1_by_val": 0.791142
+      },
+      "c2_pooled_5fold_mean_acc": 0.864602,
+      "c2_pooled_5fold_std_acc": 0.029746,
+      "delta_split_inflation": 0.059046,
+      "folds": [
+        {
+          "test_acc": 0.853448,
+          "kappa": 0.804598,
+          "macro_f1": 0.85245,
+          "best_val_epoch": 100,
+          "total_epochs": 130,
+          "fold": 1
+        },
+        {
+          "test_acc": 0.886956,
+          "kappa": 0.849279,
+          "macro_f1": 0.886854,
+          "best_val_epoch": 65,
+          "total_epochs": 95,
+          "fold": 2
+        },
+        {
+          "test_acc": 0.817391,
+          "kappa": 0.756405,
+          "macro_f1": 0.815004,
+          "best_val_epoch": 76,
+          "total_epochs": 106,
+          "fold": 3
+        },
+        {
+          "test_acc": 0.878261,
+          "kappa": 0.837734,
+          "macro_f1": 0.873333,
+          "best_val_epoch": 45,
+          "total_epochs": 75,
+          "fold": 4
+        },
+        {
+          "test_acc": 0.886956,
+          "kappa": 0.849218,
+          "macro_f1": 0.887413,
+          "best_val_epoch": 47,
+          "total_epochs": 77,
+          "fold": 5
+        }
+      ]
+    }
+  ]
+}

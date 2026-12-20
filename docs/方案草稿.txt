@@ -1,0 +1,682 @@
+一、正式确定研究方案
+正式实验方案 V1.0
+基于卷积 Transformer 的脑电运动想象分类研究——EEG Conformer 的复现与对比分析
+研究对象： 脑电运动想象信号（Motor Imagery EEG）
+
+数据集： BCI Competition IV Dataset 2a
+
+主复现模型： EEG Conformer
+
+对比模型： EEGNet
+
+扩展实验： EEG Conformer 去除 Transformer 模块的消融实验
+
+分类任务： 左手、右手、双脚、舌头四分类
+
+实验框架： PyTorch + NumPy + SciPy + Scikit-learn
+
+研究重点： 比较卷积特征提取与卷积结合自注意力机制在脑电运动想象分类中的表现。
+
+1. 核心研究问题
+我建议将整篇论文围绕三个问题展开：
+
+RQ1： EEG Conformer 能否有效完成四分类脑电运动想象识别？
+
+RQ2： 相比轻量级 CNN 模型 EEGNet，融合 Transformer 的 EEG Conformer 是否能够获得更好的分类效果？
+
+RQ3： EEG Conformer 中的 Transformer 自注意力模块对分类性能有什么贡献？
+
+这三个问题分别对应主模型复现、模型对比和消融实验，逻辑比较完整。
+2. 核心参考论文
+主复现论文
+EEG Conformer: Convolutional Transformer for EEG Decoding and Visualization
+
+Song Y, Zheng Q, Liu B, Gao X.
+
+IEEE Transactions on Neural Systems and Rehabilitation Engineering, 2023, 31: 710–719.
+
+DOI：10.1109/TNSRE.2022.3230250
+
+
+
+
+
+
+
+
+huggingface.co
+
+
+论文原文 · PubMed
+
+作者官方代码仓库
+
+官方仓库 README 明确列出了 BCIC IV-2a 实验，报告的 hold-out 准确率为 78.66%，并要求对比模型使用一致的数据划分。这个结果可以作为复现参考，但不是你们必须达到的指标。
+Class Activation Topography. · GitHub+1
+
+二、官方代码分析：我们应该复现什么？
+官方代码仓库：
+eeyhsong/EEG-Conformer建议先完整下载，不要一开始就修改代码。
+1. 仓库中的关键文件
+EEG-Conformer
+
+
+conformer.py
+
+核心
+
+网络结构、训练过程、数据加载、测试和结果保存。
+preprocessing/
+
+核心
+
+BCIIV2a.m 等数据预处理文件，包含 GDF 读取、试次提取和滤波。
+visualization/
+
+模型可视化相关实现，可以作为后续拓展。
+conformer_seed_1s_5fold.py
+
+其他数据划分实验实现，不建议一开始混用不同实验协议。
+
+官方 README 给出的原始环境为 Python 3.10、PyTorch 1.12。
+GitHub
+
+2. EEG Conformer 的网络结构
+官方 conformer.py 中的网络主要由三个部分组成：
+
+
+
+
+
+
+
+
+blog.csdn.net
+
+
+模块	主要功能	对应代码
+Patch Embedding	EEG 时空特征提取与序列化	PatchEmbedding
+Transformer Encoder	学习全局时间特征关系	TransformerEncoder
+Classification Head	完成四分类	ClassificationHead
+
+根据作者代码：
+- Embedding Size：40
+- Transformer 深度：6
+- Attention Heads：10
+- 分类类别数：4
+- 输入尺寸：1 × 22 × 1000
+这些参数可以在官方 conformer.py 中找到。
+GitHub+1
+
+
+建议：先完整保留这些核心参数，不要为了追求更高准确率随意修改网络结构。
+
+三、实验一：BCIC IV-2a 数据集准备
+这是整个项目的第一道关卡。
+
+如果数据预处理不正确，后面模型即使训练成功，也可能得不到可信的结果。
+1. 数据集基本信息
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+数据属性	内容
+受试者	9 人
+EEG 通道	22 个
+采样频率	250 Hz
+运动想象类别	4 类
+每个 Session 试次数	288
+文件格式	GDF
+Session	T 和 E
+
+数据集官方下载：
+BCI Competition IV 官方网站BCIC IV-2a GDF 数据下载注意：评估 Session E 的真实标签需要使用竞赛发布的真实标签文件，不能简单地从原始 GDF 中读取出不存在的标签。
+2. 官方预处理流程
+我查看了官方仓库中的 preprocessing/BCIIV2a.m，它给出了比较明确的预处理方法：
+1. 读取 GDF 文件。
+2. 选择 22 个 EEG 通道。
+3. 根据事件标记提取运动想象试次。
+4. 对每个试次截取 1000 个采样点。
+5. 使用 Chebyshev II 型滤波器进行 4–40 Hz 带通滤波。
+6. 保存为 MAT 文件。
+其中，官方脚本从试次事件位置后偏移 500 个采样点开始截取，持续 1000 个采样点，即 4 秒的数据。
+GitHub
+
+
+这里建议你们直接使用官方预处理脚本，先完成原始数据处理，减少与原论文之间的差异。
+
+如果没有 MATLAB，可以使用 MNE-Python 重写预处理流程，但必须核对事件位置、滤波器设计、滤波边界处理和截取时间窗，不能直接把任意一个 4–40 Hz 滤波结果当成完全等价的官方处理结果。
+3. 预处理后的数据格式
+官方 MATLAB 脚本生成的数据具有以下结构：
+standard_2a_data/
+│
+├── A01T.mat
+├── A01E.mat
+├── A02T.mat
+├── A02E.mat
+│   ...
+├── A09T.mat
+└── A09E.mat
+
+
+每个 MAT 文件包含：
+datalabel
+
+
+
+官方脚本中的原始数据组织方式为：
+data: 1000 × 22 × 288
+label: 288 个类别标签
+
+
+而 EEG Conformer 的 Python 代码会进行维度转换，最终得到：
+X.shape = (288, 1, 22, 1000)y.shape = (288,)
+
+
+
+也就是说：
+- 288：试次数量。
+- 1：卷积输入通道。
+- 22：脑电电极通道。
+- 1000：时间采样点。
+这一步一定要检查，否则很容易出现模型输入维度错误。
+四、实验二：EEG Conformer 主模型复现
+必须完成
+1. 复现原则
+我建议你们采取以下策略：
+- 网络结构：直接使用官方 conformer.py。
+- 数据预处理：优先使用官方 MATLAB 脚本。
+- 训练策略：优先保留官方优化器、数据增强和核心超参数。
+- 数据读取：根据本地实际数据目录修改。
+- 测试流程：增加独立验证集，修正测试集反复参与模型选择的问题。
+2. 官方代码中的关键超参数
+根据作者代码，主要设置如下：
+参数	官方代码设置
+Batch Size	72
+Epoch	2000
+类别数	4
+Learning Rate	0.0002
+Adam beta1	0.5
+Adam beta2	0.999
+Embedding Size	40
+Transformer Depth	6
+Attention Heads	10
+Dropout	0.5（多个模块）
+
+
+GitHub
+我的建议：
+
+第一轮先采用官方设置，保证模型能够正常运行。之后再考虑减少 Epoch 或调整 Batch Size。
+
+RTX 5060 8GB 对这个模型来说足够使用，但建议先用一个受试者做试运行，不要一上来就训练 9 个人。
+3. 一个必须修正的官方代码问题
+这是我认为整个复现方案中最重要的地方。
+
+我检查了作者的训练循环，发现官方实现会在每个 Epoch 结束后直接使用测试集计算准确率，并根据测试集的最高准确率保存模型。
+GitHub+1
+
+
+这意味着测试集实际上参与了模型选择。
+
+从严格的机器学习实验规范来看，这会造成测试集信息泄漏，使最终测试性能存在乐观偏差。
+
+所以，我建议你们采用两个版本：
+版本 A：官方流程复现
+
+尽可能保留原始代码逻辑，单独运行和记录，作为理解作者实验流程的依据。
+只用于复现核对，不作为规范测试结论
+
+版本 B：规范实验版本
+
+在训练 Session T 内部划分训练集和验证集，利用验证集选择最佳模型；最后只在 Session E 上测试一次。
+作为最终论文的主要结果
+
+我更建议你们把版本 B 作为最终报告的主要实验结果，并在方法部分明确说明相较官方代码所做的改动。
+4. 规范训练流程
+数据划分与训练流程
+Session T：288 个训练试次
+
+
+训练集
+80%
+模型训练、数据增强
+
+
+验证集
+20%
+选择最佳模型、调参
+
+
+
+
+训练完成，保存验证集表现最佳的权重
+
+
+Session E：288 个独立测试试次
+
+只进行最终测试，不再修改模型
+
+
+这里建议按照类别分层划分，固定随机种子。
+
+还有两个细节：
+- 数据增强只能在训练集内部进行，不能让验证集或测试集参与片段重组。
+- 标准化参数只能从训练集计算，不能用测试集统计量。
+5. 代码修改位置
+打开 conformer.py，重点检查以下几个位置。
+代码位置	修改内容
+gpus	检查 GPU 编号及 CUDA 设置
+self.root	修改为实际 MAT 文件路径
+get_source_data()	读取数据、标签和维度转换
+train()	增加训练集和验证集机制
+测试部分	只在最终阶段加载最优权重评估
+torch.save()	保存模型权重和实验配置
+
+官方代码的默认数据目录是 /Data/strict_TE/，而它的 MATLAB 预处理脚本示例输出目录是 standard_2a_data，因此一定要修改路径，避免出现找不到文件的问题。
+GitHub+1
+
+
+五、实验三：EEGNet 对比实验
+必须完成
+这部分不建议自己重新设计 EEGNet。
+
+可以使用 EEGNet 原始实现，或者参考 Braindecode 中的 EEGNet 实现。
+
+资源：
+- EEGNet 相关公开实现
+- Braindecode 官方文档
+1. 对比实验设计
+我们需要控制变量。
+实验条件	EEG Conformer	EEGNet
+数据集	BCIC IV-2a	BCIC IV-2a
+输入通道	22	22
+输入时间长度	1000	1000
+分类类别	4	4
+数据划分	相同	相同
+评价指标	相同	相同
+测试 Session	E	E
+
+EEGNet 的具体超参数可以参考其原始实现，但要使用验证集进行选择，不要用测试集调参。
+2. 对比指标
+建议至少计算：
+指标	用途
+Accuracy	整体分类准确率
+Macro-F1	四类分类的综合性能
+Cohen's Kappa	排除随机一致性影响
+参数量	比较模型规模
+推理时间	比较模型运行效率
+
+最后重点分析：
+1. 哪个模型的分类效果更好？
+2. 哪个模型的参数量更小？
+3. Transformer 是否带来额外计算成本？
+4. 哪些受试者对两种模型来说更难分类？
+3. 推荐生成的图表
+
+
+
+
+
+
+
+
+
+
+图 1：模型准确率对比
+
+
+
+
+
+
+
+
+
+
+
+图 2：混淆矩阵
+
+
+
+
+
+
+
+
+
+
+
+图 3：训练损失曲线
+
+
+
+
+
+
+
+
+
+
+
+图 4：受试者分类性能
+
+
+
+六、实验四：EEG Conformer 消融实验
+推荐完成
+这部分是你们实验报告中比较有亮点的内容。
+
+既然 EEG Conformer 的核心设计是 CNN + Transformer，那么我们就研究 Transformer 的贡献。
+1. 实验分组
+模型	CNN	Transformer	作用
+EEGNet	✓	×	独立 CNN 基线
+EEG Conformer	✓	✓	完整模型
+EEG Conformer w/o Transformer	✓	×	消融模型
+
+第三组是我们自行构建的消融版本，不是作者提出的独立模型。
+2. 如何实现消融？
+原始模型结构：
+self.model = nn.Sequential(    PatchEmbedding(emb_size),    TransformerEncoder(depth, emb_size),    ClassificationHead(emb_size, n_classes))
+
+
+
+消融模型的核心思路：
+self.model = nn.Sequential(    PatchEmbedding(emb_size),    ClassificationHead(emb_size, n_classes))
+
+
+
+也就是说，保留卷积特征提取模块和分类头，移除 Transformer Encoder。
+
+不过需要特别检查输入维度：官方分类头使用展平后的 2440 维特征，因此不能随意改变 PatchEmbedding 的输出长度和 Embedding Size。
+3. 实验控制
+消融实验必须保证：
+- 数据集相同。
+- 数据划分相同。
+- 预处理相同。
+- 训练轮数相同。
+- 优化器和学习率相同。
+- 随机种子相同。
+建议至少用 3 个随机种子进行重复实验，报告均值和标准差。如果时间不足，先完成一个固定种子的实验，再补充重复实验。
+
+最终你们可以回答：
+
+移除 Transformer 模块之后，模型性能发生了什么变化？这是否说明全局特征建模对脑电运动想象分类有帮助？
+
+注意，消融模型和 EEGNet 的网络结构并不相同，因此这两者的比较不能简单地等同于 Transformer 的纯粹因果贡献。真正的模块贡献分析应以完整 EEG Conformer 与去 Transformer 版本的比较为主。
+
+七、代码复现具体操作步骤
+下面进入实际操作部分。我按照 Windows 11 + RTX 5060 8GB 的环境来设计。
+第一步：下载官方代码
+建议将项目放在 D 盘，避免占用系统盘空间。
+
+打开 Anaconda Prompt 或 PowerShell：
+D:
+mkdir EEG_Project
+cd EEG_Project
+
+git clone https://github.com/eeyhsong/EEG-Conformer.git
+
+cd EEG-Conformer
+
+
+如果 GitHub 下载速度不稳定，也可以在仓库页面点击 Code → Download ZIP。
+
+建议先保留原始仓库，不要直接在原始文件上修改。可以建立一个自己的实验分支或复制一份：
+EEG_Project/
+│
+├── EEG-Conformer-original/   # 原始官方代码
+│
+└── EEG-Conformer-ours/       # 我们的修改版本
+
+
+第二步：创建 Python 环境
+这里有一个硬件兼容性问题需要注意：
+
+官方使用 Python 3.10 + PyTorch 1.12，但你们的 RTX 5060 属于较新的 NVIDIA GPU。老版本 PyTorch 可能无法正常支持它的 GPU 架构。
+
+因此，我建议：
+- Python：3.10
+- PyTorch：选择支持 RTX 5060 的较新 CUDA 构建版本。
+- 其他依赖：根据官方代码逐步安装。
+先创建环境：
+conda create -n eeg_conformer python=3.10 -y
+
+conda activate eeg_conformer
+
+
+安装 PyTorch 时，先查看官方安装选择器：
+PyTorch 官方安装页面选择 Windows、Pip、Python 和适合当前驱动的 CUDA 版本。
+
+安装完成后测试：
+import torchprint("PyTorch:", torch.__version__)print("CUDA available:", torch.cuda.is_available())if torch.cuda.is_available():    print("GPU:", torch.cuda.get_device_name(0))
+
+
+
+验收标准
+能够正常输出 RTX 5060，并且 torch.cuda.is_available() 为 True。
+
+然后安装常用依赖：
+pip install numpy scipy pandas
+pip install scikit-learn matplotlib seaborn
+pip install einops
+pip install torchsummary
+pip install mne h5py
+pip install tqdm
+
+
+如果官方代码中的 torchvision、einops 等组件出现版本兼容问题，再根据实际报错处理，不要一次性安装大量未经验证的旧版本。
+第三步：准备数据集
+推荐最终目录：
+EEG_Project/
+│
+├── EEG-Conformer-original/
+│
+├── EEG-Conformer-ours/
+│
+└── datasets/
+    └── BCICIV_2a/
+        ├── raw/
+        │   ├── A01T.gdf
+        │   ├── A01E.gdf
+        │   └── ...
+        │
+        ├── labels/
+        │
+        └── processed/
+            ├── A01T.mat
+            ├── A01E.mat
+            └── ...
+
+
+使用官方 MATLAB 预处理代码：
+
+preprocessing/BCIIV2a.m
+
+需要先检查并修改里面的 GDF 路径、真实标签路径和输出路径。
+
+这里有一个容易忽略的地方：官方脚本示例中的 Session E 真实标签文件路径也是硬编码的，你们需要根据实际下载的标签文件修改。
+第四步：检查数据
+正式训练前，先写一个数据检查程序。
+import scipy.io as sioimport numpy as nppath = "datasets/BCICIV_2a/processed/A01T.mat"data = sio.loadmat(path)X = data["data"]y = data["label"].reshape(-1)print("数据形状:", X.shape)print("标签形状:", y.shape)print("类别:", np.unique(y))print("各类别数量:", np.unique(y, return_counts=True))print("是否存在 NaN:", np.isnan(X).any())print("是否存在 Inf:", np.isinf(X).any())
+
+
+
+需要检查：
+- 是否为 288 个试次。
+- 是否有 22 个 EEG 通道。
+- 每个试次是否有 1000 个采样点。
+- 四种类别是否都存在。
+- 是否有 NaN 和 Inf。
+- 标签与数据是否一一对应。
+注意，官方代码内部将原始类别标签从 1–4 转换为 0–3，自己的数据处理程序也要统一这一规则。
+第五步：运行官方 EEG Conformer
+首先检查 conformer.py：
+1. 修改 gpus 设置。
+2. 修改 self.root 数据目录。
+3. 检查结果保存目录是否存在。
+4. 检查是否需要修改旧版 PyTorch 兼容代码。
+5. 确认 MAT 文件的命名和字段一致。
+之后先运行单个受试者的训练测试，不要直接运行全部 9 人。
+
+官方代码的训练入口是 main()，其中会循环处理 9 名受试者。
+
+建议先临时改为只运行 Subject 1，确认流程无误后再恢复完整循环。
+第六步：修改为规范实验版本
+这是需要你们重点开发的部分。
+
+建议新增：
+experiments/
+│
+├── train_conformer.py
+├── train_eegnet.py
+├── train_ablation.py
+├── evaluate.py
+└── config.py
+
+
+尽量不要直接重写 conformer.py 的网络结构，而是复用官方的：
+- PatchEmbedding
+- TransformerEncoder
+- ClassificationHead
+- Conformer
+把数据加载、训练、验证和测试逻辑单独整理出来。
+
+这样以后做消融实验和模型对比就会非常方便。
+第七步：保存实验结果
+每次实验都要保存：
+results/
+│
+├── conformer/
+│   ├── subject_01/
+│   │   ├── best_model.pth
+│   │   ├── train_log.csv
+│   │   ├── predictions.npy
+│   │   └── metrics.json
+│   └── ...
+│
+├── eegnet/
+│
+├── ablation/
+│
+└── figures/
+
+
+尤其建议保存每名受试者的真实标签和预测标签，这样以后重新绘制混淆矩阵、计算 Macro-F1 和 Kappa 时，不需要重新训练模型。
+
+八、最终项目目录建议
+我建议最终整理成下面的结构：
+MI_EEG_Project/
+│
+├── README.md
+│
+├── original_code/
+│   └── EEG-Conformer/
+│
+├── data/
+│   └── BCICIV_2a/
+│
+├── preprocessing/
+│   ├── preprocess.py
+│   └── check_data.py
+│
+├── models/
+│   ├── conformer.py
+│   ├── eegnet.py
+│   └── conformer_ablation.py
+│
+├── experiments/
+│   ├── train_conformer.py
+│   ├── train_eegnet.py
+│   ├── train_ablation.py
+│   └── evaluate.py
+│
+├── results/
+│   ├── conformer/
+│   ├── eegnet/
+│   └── ablation/
+│
+├── figures/
+│
+├── configs/
+│   └── experiment.yaml
+│
+└── requirements.txt
+
+
+九、小组分工与时间规划
+你们有 3–4 个人，我建议按照下面的方式分配。
+成员	工作内容	交付成果
+A	文献阅读、数据下载、预处理	数据集、预处理程序
+B	EEG Conformer 官方代码复现与修改	主模型代码、训练日志
+C	EEGNet 复现、消融模型	对比模型、消融结果
+D	指标统计、可视化、论文整合	图表、实验分析、论文
+
+如果是三个人，A 负责数据和论文资料，B 负责 Conformer，C 负责 EEGNet 和实验评价，三个人共同完成论文。
+21 天执行计划
+1. 第 1–2 天：文献与环境准备
+   - 阅读 EEG Conformer 论文。
+   - 下载官方代码。
+   - 配置 PyTorch 和 CUDA。
+   - 测试 GPU。
+     成果：官方代码环境能够正常运行
+2. 第 3–5 天：数据集准备
+   - 下载 BCIC IV-2a。
+   - 整理训练和测试标签。
+   - 完成数据预处理。
+   - 检查数据维度和类别。
+     成果：9 名受试者数据准备完成
+3. 第 6–9 天：主模型复现
+   - 运行官方 EEG Conformer。
+   - 解决代码兼容问题。
+   - 完成单受试者试验。
+   - 完成 9 名受试者实验。
+     成果：获得主模型结果
+4. 第 10–13 天：规范化实验和 EEGNet
+   - 完成训练集、验证集划分。
+   - 修正测试集评估流程。
+   - 完成 EEGNet 训练。
+     成果：两个模型的公平对比结果
+5. 第 14–16 天：消融与结果分析
+   - 移除 Transformer 模块。
+   - 完成消融实验。
+   - 绘制对比图和混淆矩阵。
+   - 统计均值和标准差。
+     成果：完整实验图表
+6. 第 17–19 天：论文撰写
+   - 完成理论基础。
+   - 完成模型和实验设计。
+   - 撰写实验结果与分析。
+7. 第 20–21 天：检查与完善
+   - 检查实验可复现性。
+   - 核对文献。
+   - 整理代码和结果。
+   - 准备答辩 PPT。
+
+十、最终实验验收标准
+我建议你们把以下内容作为项目完成的标准，而不是单纯以准确率为标准。
+项目验收清单
+0/10 已完成
+
+
+
+[ ] 成功读取 BCIC IV-2a 全部 9 名受试者数据
+[ ] 完成 EEG 预处理及数据质量检查
+[ ] 成功运行官方 EEG Conformer 代码
+[ ] 完成规范化 EEG Conformer 训练和独立测试
+[ ] 完成 EEGNet 对照实验
+[ ] 完成 Conformer 去 Transformer 消融实验
+[ ] 计算 Accuracy、Macro-F1、Kappa
+[ ] 生成 9 名受试者的结果表格
+[ ] 生成混淆矩阵和训练曲线
+[ ] 整理代码、配置、日志和论文引用
